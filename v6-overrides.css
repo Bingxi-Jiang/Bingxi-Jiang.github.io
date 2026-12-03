@@ -316,3 +316,56 @@
     }
   }
 }
+
+/* Each copy must cover the viewport by itself at the loop boundary. */
+.marquee {
+  container-type: inline-size;
+}
+
+.marquee-group {
+  display: flex;
+  flex: none;
+  min-inline-size: 100vw;
+  min-inline-size: 100cqi;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.marquee-group li {
+  display: flex;
+  flex: 1 0 auto;
+}
+
+.marquee-group li > span {
+  flex: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track {
+    width: 100%;
+    animation: none;
+  }
+
+  .marquee-group {
+    flex: 1;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: .15rem .6rem;
+    min-inline-size: 0;
+    padding: .6rem 1rem;
+  }
+
+  .marquee-group li {
+    flex: 0 0 auto;
+  }
+
+  .marquee-group li > span {
+    padding: .35rem .4rem;
+  }
+
+  .marquee-group li > span::after,
+  .marquee-group[aria-hidden="true"] {
+    display: none;
+  }
+}
