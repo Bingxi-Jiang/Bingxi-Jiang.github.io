@@ -369,3 +369,20 @@
     display: none;
   }
 }
+
+.home-skills {
+  background: var(--paper);
+  padding-block-start: clamp(4rem, 8vw, 8rem);
+}
+
+.home-skills .section-heading-row {
+  margin-bottom: 0;
+}
+
+.home-skills .capability-grid {
+  margin-top: clamp(2rem, 4vw, 3rem);
+}
+
+.home-skills .marquee {
+  margin-top: clamp(3rem, 6vw, 6rem);
+}
