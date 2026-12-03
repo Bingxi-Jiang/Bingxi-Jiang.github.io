@@ -250,3 +250,69 @@
 .resume-panel > div:only-child {
   grid-column: 1 / -1;
 }
+
+/* Keep the two resume cards compact alongside the profile introduction. */
+#about .resume-panel {
+  align-self: center;
+}
+
+#about .resume-panel > div {
+  row-gap: .45rem;
+  padding-block: clamp(.95rem, 1.52vw, 1.8rem);
+}
+
+#about .resume-panel strong {
+  line-height: 1.2;
+}
+
+#about .resume-panel p {
+  line-height: 1.5;
+}
+
+#about .resume-panel a {
+  min-height: 44px;
+  margin-top: .15rem;
+  padding-block: 0;
+}
+
+@supports (grid-template-rows: subgrid) {
+  @media (width > 980px) {
+    /* The resume rules share the title's top and the introduction's bottom. */
+    #about .story-grid {
+      grid-template-rows: [label] auto [headline] auto [summary] auto [profile-end];
+      row-gap: 0;
+    }
+
+    #about .story-intro {
+      display: grid;
+      grid-column: 1 / span 7;
+      grid-row: label / profile-end;
+      grid-template-rows: subgrid;
+    }
+
+    #about .story-intro h2 {
+      align-self: start;
+    }
+
+    #about .story-intro > p:last-child {
+      align-self: end;
+    }
+
+    #about .resume-panel {
+      grid-column: 8 / -1;
+      grid-row: headline / profile-end;
+      grid-template-rows: repeat(2, minmax(min-content, 1fr));
+      align-self: stretch;
+    }
+
+    #about .resume-panel > div {
+      align-content: center;
+      row-gap: .25rem;
+      padding-block: .4rem;
+    }
+
+    #about .resume-panel a {
+      margin-top: 0;
+    }
+  }
+}
