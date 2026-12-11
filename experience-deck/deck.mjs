@@ -28,7 +28,7 @@ const cardUpdates = {
     bullets: [
       {
         label: "Production inference and failover",
-        detail: "Benchmarked seven inference configurations for output parity, latency, and cost. Rolled out managed inference in stages until it served 100% of eligible traffic. During an outage, the local fallback handled 786 requests in 24 hours."
+        detail: "Benchmarked 7 inference configurations for output parity, latency, and cost. Rolled out managed inference in stages until it served 100% of eligible traffic. During an outage, the local fallback handled 786 requests in 24 hours."
       },
       {
         label: "Database migration and verification",
