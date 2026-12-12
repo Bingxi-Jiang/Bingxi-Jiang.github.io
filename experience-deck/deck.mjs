@@ -24,19 +24,19 @@ const cardUpdates = {
     dates: "Oct 2026 – Present",
     location: "San Francisco, CA",
     logo: "/media/logos/genpulse.png",
-    summary: "My main work is rebuilding GenPulse’s production stack in China and Singapore, from web and mobile apps to APIs, backend algorithms, model serving, and databases. I also build dashboards and CRM tools, work on analytics and search visibility (SEO and GEO), and support B2B and B2C sales and growth. I prototype scanner hardware and fine-tune models for it.",
+    summary: "I’m rebuilding GenPulse’s production stack, from model serving and databases to the APIs behind customer reports. I lead iOS and Android development for Google Play and the App Store, keeping regional builds and backend integrations aligned across our global deployments. I also work directly with business customers and consumers, answering technical questions and debugging API, model, data, and app issues.",
     bullets: [
       {
-        label: "Production inference and failover",
-        detail: "Benchmarked 7 inference configurations for output parity, latency, and cost. Rolled out managed inference in stages until it served 100% of eligible traffic. During an outage, the local fallback handled 786 requests in 24 hours."
+        label: "Production inference rollout",
+        detail: "Moved 10 Shanghai detection routes to managed inference and kept local failover. For single-spectrum requests with detections, observed production P95 latency fell 42%, from 6.29s to 3.63s."
       },
       {
-        label: "Database migration and verification",
-        detail: "Set up reconciliation every 30 minutes for two live databases. Restored PostgreSQL and MySQL snapshots in isolation while production writes continued. Verified 405,407 rows across 135 tables."
+        label: "Database migration and sync",
+        detail: "Verified 405,407 rows across 135 tables in the initial migration from MySQL and PostgreSQL to CloudBase for Supabase. Set up 30-minute incremental sync while both legacy databases continued taking production writes."
       },
       {
-        label: "Customer metering and concurrency",
-        detail: "Worked with a B2B customer to replace a cumulative quota. Shipped a ledger for 100,000 detection units per month. Made deductions atomic so rejected requests consumed no units."
+        label: "B2B API metering and reporting",
+        detail: "Shipped a monthly usage ledger for 100,000 detection units. Made quota deductions atomic so rejected requests used zero units, then reconciled production usage and delivered the report to the customer."
       }
     ],
     tags: ["Production inference", "PostgreSQL", "MySQL", "Java", "Usage metering", "CAD"]
