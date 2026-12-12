@@ -372,7 +372,6 @@
 
 .home-skills {
   background: var(--paper);
-  padding-block-start: clamp(4rem, 8vw, 8rem);
 }
 
 .home-skills .section-heading-row {
@@ -384,7 +383,7 @@
 }
 
 .home-skills .marquee {
-  margin-top: clamp(3rem, 6vw, 6rem);
+  margin-top: clamp(2rem, 4vw, 3rem);
 }
 
 .experience-deck {
@@ -1654,5 +1653,47 @@
   .education-band-portrait {
     width: min(100%, 19rem);
     justify-self: center;
+  }
+}
+
+.home-skills {
+  scroll-margin-top: 6rem;
+}
+
+.home-skills > .marquee:first-child {
+  margin-top: 0;
+  border-top: 0;
+}
+
+.home-skills > .marquee + .section-frame {
+  padding-block-start: clamp(4rem, 8vw, 8rem);
+}
+
+/* Both Technical Skills bands inherit the same position at every frame. */
+@property --skills-marquee-position {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 0%;
+}
+
+@keyframes skills-marquee-scroll {
+  from { --skills-marquee-position: 0%; }
+  to { --skills-marquee-position: -50%; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .home-skills {
+    animation: 34s linear infinite skills-marquee-scroll;
+  }
+
+  .home-skills .marquee-track {
+    animation: none;
+    transform: translateX(var(--skills-marquee-position));
+  }
+}
+
+@media (hover: hover) {
+  .home-skills:has(.marquee:hover) {
+    animation-play-state: paused;
   }
 }
