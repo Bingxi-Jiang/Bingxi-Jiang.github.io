@@ -245,6 +245,8 @@ function renderExperienceCard(item) {
 }
 
 export function renderExperienceDeck(experiences) {
+  const heading = "Software engineering across product, platform, and production AI."
+    .split(" ").map(word => `<span class="scroll-reveal-word">${word}</span>`).join(" ");
   const byOrganization = new Map(experiences.map(item => [item.organization, item]));
   const groups = tracks.map(track => {
     const items = track.organizations.map(name => {
@@ -260,7 +262,7 @@ export function renderExperienceDeck(experiences) {
     <div class="experience-deck-header">
       <div class="experience-intro">
         <p class="eyebrow">Experience</p>
-        <h2 id="experience-heading">Software engineering across product, platform, and production AI.</h2>
+        <h2 id="experience-heading" data-scroll-reveal="">${heading}</h2>
         <a href="/work/#experience">Full experience archive <span aria-hidden="true">↗</span></a>
       </div>
       <div class="experience-deck-category-control">
@@ -285,6 +287,7 @@ export function renderExperienceDeck(experiences) {
         <div class="experience-deck-controls" data-experience-controls hidden>
           <output class="experience-deck-count" aria-live="polite" aria-atomic="true"></output>
           <div>
+            <button type="button" class="experience-deck-spread" data-experience-spread aria-label="Spread ${label.toLowerCase()} cards" aria-pressed="false" aria-controls="experience-cards-${id}">Spread</button>
             <button type="button" data-experience-step="-1" aria-label="Previous ${label.toLowerCase()} card" aria-controls="experience-cards-${id}"><span aria-hidden="true">←</span></button>
             <button type="button" data-experience-step="1" aria-label="Next ${label.toLowerCase()} card" aria-controls="experience-cards-${id}"><span aria-hidden="true">→</span></button>
           </div>
@@ -297,6 +300,21 @@ export function renderExperienceDeck(experiences) {
   </div>`;
 }
 
+function springEase() {
+  const damping = .76;
+  const rate = Math.PI * 3.4;
+  const oscillation = rate * Math.sqrt(1 - damping * damping);
+  const samples = Array.from({ length: 15 }, (_, index) => {
+    const elapsed = index / 14 * .71;
+    const envelope = Math.exp(-damping * rate * elapsed);
+    return (1 - envelope * (Math.cos(oscillation * elapsed)
+      + damping * rate / oscillation * Math.sin(oscillation * elapsed))).toFixed(4);
+  });
+  samples[14] = "1";
+  const easing = "linear(" + samples.join(", ") + ")";
+  return CSS.supports("animation-timing-function", easing) ? easing : "cubic-bezier(.16, 1, .3, 1)";
+}
+
 export function mountExperienceDeck(root) {
   if (!root) return;
   const abort = new AbortController();
@@ -305,27 +323,150 @@ export function mountExperienceDeck(root) {
   const panels = [...root.querySelectorAll("[data-experience-track]")];
   const controls = [...root.querySelectorAll("[data-experience-controls]")];
   const activePositions = new Map();
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const motionByPanel = new Map(panels.map(panel => [panel, new Set()]));
+  const visibleStacks = new Set();
+  const enteredStacks = new WeakSet();
+  const spring = springEase();
+  let activeTrack;
 
-  function showCard(panel, position) {
+  function stopMotion(panel) {
+    const running = motionByPanel.get(panel);
+    running.forEach(animation => animation.cancel());
+    running.clear();
+    const stack = panel.querySelector("[data-experience-stack]");
+    delete stack.dataset.entering;
+    delete stack.dataset.swapping;
+    panel.querySelectorAll("[data-leaving]").forEach(card => { delete card.dataset.leaving; });
+  }
+
+  function play(panel, element, frames, timing) {
+    const running = motionByPanel.get(panel);
+    const animation = element.animate(frames, { fill: "backwards", ...timing });
+    running.add(animation);
+    animation.addEventListener("finish", () => {
+      running.delete(animation);
+      if (running.size) return;
+      const stack = panel.querySelector("[data-experience-stack]");
+      delete stack.dataset.entering;
+      delete stack.dataset.swapping;
+      panel.querySelectorAll("[data-leaving]").forEach(card => { delete card.dataset.leaving; });
+    }, { once: true });
+  }
+
+  function completeIntro(stack) {
+    enteredStacks.add(stack);
+    delete stack.dataset.introPending;
+  }
+
+  function readCard(card) {
+    const style = getComputedStyle(card);
+    const displacement = style.translate === "none" ? "0px, 0px" : style.translate.split(" ").join(", ");
+    const tilt = style.rotate === "none" ? "0deg" : style.rotate;
+    const transform = style.transform === "none" ? "" : style.transform;
+    return {
+      transform: `translate(${displacement}) rotate(${tilt}) ${transform}`,
+      layer: style.zIndex
+    };
+  }
+
+  function moveCards(panel, cards, before, previous, index, swipe) {
+    const stack = panel.querySelector("[data-experience-stack]");
+    const swapping = index !== previous;
+    const returning = swapping && (index + 1) % cards.length === previous && !swipe;
+    const movingCard = cards[returning ? index : previous];
+    const duration = swapping ? (swipe ? 600 : 660) : 370;
+    const handoff = swipe ? .4 : .46;
+    const after = cards.map(readCard);
+    let outside;
+    if (swapping) {
+      // Project the card onto the throw vector. Clear the fanned edges before
+      // changing layers, even when the user throws diagonally or past the deck.
+      const { x, y, distance = 0, tilt = 0 } = swipe ?? { x: 0, y: 1 };
+      const reach = Math.abs(x) * movingCard.offsetWidth + Math.abs(y) * movingCard.offsetHeight;
+      const margin = stack.offsetWidth - movingCard.offsetWidth + 16;
+      const travel = Math.max(distance + 12, reach + margin);
+      outside = `translate3d(${x * travel}px, ${y * travel}px, 0) rotate(${tilt * .35}deg)`;
+      if (!returning) movingCard.dataset.leaving = "true";
+    }
+    stack.dataset.swapping = "true";
+    cards.forEach((card, cardIndex) => {
+      const first = before[cardIndex];
+      const last = after[cardIndex];
+      if (swapping && card === movingCard) {
+        // Change stacking order only after the travelling card has cleared the deck.
+        play(panel, card, [
+          { transform: first.transform, easing: swipe ? "cubic-bezier(.24, .45, .4, 1)" : "cubic-bezier(.4, 0, .36, 1)" },
+          { transform: outside, offset: handoff, easing: spring },
+          { transform: last.transform }
+        ], { duration, easing: "linear" });
+      } else {
+        const delay = swapping ? Math.min(Number(card.dataset.depth) * 35, 95) : 0;
+        play(panel, card, [{ transform: first.transform }, { transform: last.transform }], {
+          duration: swapping ? 510 : duration, delay, easing: spring
+        });
+      }
+      if (first.layer !== last.layer) {
+        play(panel, card, [
+          { zIndex: first.layer, offset: 0, easing: "steps(1, end)" },
+          { zIndex: last.layer, offset: handoff },
+          { zIndex: last.layer, offset: 1 }
+        ], { duration, easing: "linear" });
+      }
+    });
+  }
+
+  function showCard(panel, position, { release, swipe } = {}) {
     const cards = [...panel.querySelectorAll("[data-experience-card]")];
     const index = (position % cards.length + cards.length) % cards.length;
+    const previous = activePositions.get(panel);
+    if (previous === index && !release) return;
+    const stack = panel.querySelector("[data-experience-stack]");
+    const before = previous !== undefined && !reducedMotion.matches ? cards.map(readCard) : undefined;
+    stack.dataset.positioning = "true";
+    release?.();
+    stopMotion(panel);
+    if (previous !== undefined) completeIntro(stack);
     activePositions.set(panel, index);
     cards.forEach((card, cardIndex) => {
       const depth = (cardIndex - index + cards.length) % cards.length;
       card.dataset.depth = depth;
       card.style.setProperty("--deck-depth", depth);
-      card.inert = depth !== 0;
+      card.querySelector(".experience-deck-card-body").inert = depth !== 0;
       if (depth) card.setAttribute("aria-hidden", "true");
       else card.removeAttribute("aria-hidden");
     });
     const count = panel.querySelector("output");
     count.textContent = `${index + 1} / ${cards.length}`;
     count.setAttribute("aria-label", `${cards[index].dataset.organization}. Card ${index + 1} of ${cards.length}`);
+
+    if (before) moveCards(panel, cards, before, previous, index, swipe);
+    delete stack.dataset.positioning;
+  }
+
+  function enterStack(stack) {
+    const panel = stack.closest("[data-experience-track]");
+    if (panel.inert || !visibleStacks.has(stack) || enteredStacks.has(stack) || reducedMotion.matches) return;
+    stack.dataset.entering = "true";
+    completeIntro(stack);
+    stack.dataset.introduced = "true";
+    const cards = [...stack.querySelectorAll('[data-experience-card]:not([data-depth="0"])')];
+    const destinations = cards.map(card => getComputedStyle(card).transform);
+    cards.forEach((card, index) => {
+      play(panel, card, [
+        { transform: "translate3d(0, 0, 0) rotate(0deg)" },
+        { transform: destinations[index] }
+      ], { duration: 710, delay: Number(card.dataset.depth) * 70, easing: spring });
+    });
   }
 
   function selectTrack(id) {
+    if (id === activeTrack) return;
+    if (activeTrack !== undefined) root.dataset.trackMotion = "true";
+    activeTrack = id;
     panels.forEach(panel => {
       panel.inert = panel.dataset.experienceTrack !== id;
+      if (!panel.inert) enterStack(panel.querySelector("[data-experience-stack]"));
     });
   }
 
@@ -357,8 +498,22 @@ export function mountExperienceDeck(root) {
   panels.forEach(panel => {
     showCard(panel, 0);
     panel.setAttribute("aria-roledescription", "carousel");
+    const cards = [...panel.querySelectorAll("[data-experience-card]")];
     const step = amount => showCard(panel, activePositions.get(panel) + amount);
     const stack = panel.querySelector("[data-experience-stack]");
+    const spread = panel.querySelector("[data-experience-spread]");
+    spread.addEventListener("click", () => {
+      const before = reducedMotion.matches ? undefined : cards.map(readCard);
+      stack.dataset.positioning = "true";
+      stopMotion(panel);
+      completeIntro(stack);
+      const expanded = spread.getAttribute("aria-pressed") !== "true";
+      spread.setAttribute("aria-pressed", String(expanded));
+      stack.dataset.spread = String(expanded);
+      const index = activePositions.get(panel);
+      if (before) moveCards(panel, cards, before, index, index);
+      delete stack.dataset.positioning;
+    }, options);
     const buttons = [...panel.querySelectorAll("[data-experience-step]")];
     buttons.forEach(button => {
       button.addEventListener("click", () => step(Number(button.dataset.experienceStep)), options);
@@ -371,28 +526,127 @@ export function mountExperienceDeck(root) {
     }, options);
 
     let pointerStart;
-    const clearPointer = () => { pointerStart = undefined; };
+    let dragFrame = 0;
+    let suppressStackClick = false;
+    function clearPointer() {
+      cancelAnimationFrame(dragFrame);
+      dragFrame = 0;
+      const id = pointerStart?.id;
+      pointerStart = undefined;
+      if (id !== undefined && stack.hasPointerCapture(id)) stack.releasePointerCapture(id);
+      delete stack.dataset.dragging;
+      stack.style.removeProperty("--deck-drag-x");
+      stack.style.removeProperty("--deck-drag-y");
+      stack.style.removeProperty("--deck-drag-tilt");
+      stack.style.removeProperty("--deck-drag-spread");
+    }
     stack.addEventListener("pointerdown", event => {
       if (!event.isPrimary || event.button !== 0) return;
-      pointerStart = { id: event.pointerId, x: event.clientX, y: event.clientY };
-      if (event.pointerType !== "mouse") stack.setPointerCapture(event.pointerId);
+      suppressStackClick = false;
+      const front = cards[activePositions.get(panel)];
+      if (event.target.closest("[data-experience-card]") !== front) return;
+      pointerStart = {
+        id: event.pointerId, x: event.clientX, y: event.clientY,
+        time: event.timeStamp, dragging: false, dx: 0, dy: 0, tilt: 0,
+        grabTouch: event.pointerType === "touch" && !event.target.closest(".experience-deck-card-header, .experience-deck-tags")
+          ? undefined : true,
+        limit: Math.max(42, Math.min(78, Math.min(front.offsetWidth, front.offsetHeight) * .12)),
+        samples: [{ x: 0, y: 0, time: event.timeStamp }]
+      };
+      stack.setPointerCapture(event.pointerId);
     }, options);
-    stack.addEventListener("pointerup", event => {
-      if (pointerStart?.id !== event.pointerId) return;
-      const x = event.clientX - pointerStart.x;
-      const y = event.clientY - pointerStart.y;
-      clearPointer();
-      if (Math.abs(x) >= 48 && Math.abs(x) > Math.abs(y)) step(x < 0 ? 1 : -1);
+
+    // A phone card can be taller than the screen. Keep ordinary reading scrolls
+    // native, but let a vertical flick or a held drag grab the card anywhere.
+    stack.addEventListener("touchmove", event => {
+      const press = pointerStart;
+      if (!press || event.touches.length !== 1 || !event.cancelable) return;
+      if (press.grabTouch === undefined) {
+        const touch = event.touches[0];
+        const dx = touch.clientX - press.x;
+        const dy = touch.clientY - press.y;
+        const elapsed = event.timeStamp - press.time;
+        press.grabTouch = Math.abs(dx) > Math.abs(dy) || elapsed > 200
+          || Math.abs(dy) / Math.max(1, elapsed) > .75;
+      }
+      if (press.grabTouch) {
+        event.preventDefault();
+        if (!press.dragging) movePointer(press, event.touches[0], event.timeStamp);
+      }
+    }, { ...options, passive: false });
+
+    stack.addEventListener("pointermove", event => {
+      const press = pointerStart;
+      if (press?.id === event.pointerId && press.grabTouch) movePointer(press, event, event.timeStamp);
     }, options);
-    stack.addEventListener("pointercancel", clearPointer, options);
-    stack.addEventListener("pointerleave", clearPointer, options);
+
+    function movePointer(press, point, time) {
+      const x = point.clientX - press.x;
+      const y = point.clientY - press.y;
+      if (!press.dragging) {
+        if (Math.hypot(x, y) < 6) return;
+        press.dragging = true;
+        suppressStackClick = true;
+        stack.dataset.dragging = "true";
+      }
+      press.dx = x;
+      press.dy = y;
+      press.tilt = Math.max(-6, Math.min(6, x * .028));
+      press.samples.push({ x, y, time });
+      while (press.samples.length > 2 && press.samples[1].time < time - 90) press.samples.shift();
+      if (reducedMotion.matches) return;
+      if (!dragFrame) dragFrame = requestAnimationFrame(() => {
+        dragFrame = 0;
+        stack.style.setProperty("--deck-drag-x", `${press.dx}px`);
+        stack.style.setProperty("--deck-drag-y", `${press.dy}px`);
+        stack.style.setProperty("--deck-drag-tilt", `${press.tilt}deg`);
+        stack.style.setProperty("--deck-drag-spread", String(Math.min(.16, Math.hypot(press.dx, press.dy) / 650)));
+      });
+    }
+
+    function releaseDrag(event) {
+      const press = pointerStart;
+      if (press?.id !== event.pointerId) return;
+      if (!press.dragging) {
+        clearPointer();
+        return;
+      }
+      const x = event.clientX - press.x;
+      const y = event.clientY - press.y;
+      const distance = Math.hypot(x, y);
+      const first = press.samples[0];
+      const elapsed = Math.max(16, event.timeStamp - first.time);
+      const velocity = Math.hypot(x - first.x, y - first.y) / elapsed;
+      const fling = distance >= 16 && velocity > .7;
+      const swap = event.type === "pointerup" && (distance >= press.limit || fling);
+      // Direction only determines the flight path. Every throw rotates the queue once.
+      const swipe = swap ? { x: x / distance, y: y / distance, distance, tilt: press.tilt } : null;
+      showCard(panel, activePositions.get(panel) + (swap ? 1 : 0), { release: clearPointer, swipe });
+    }
+    stack.addEventListener("pointerup", releaseDrag, options);
+    stack.addEventListener("pointercancel", releaseDrag, options);
+    stack.addEventListener("lostpointercapture", event => {
+      if (event.target === stack) releaseDrag(event);
+    }, options);
+    abort.signal.addEventListener("abort", clearPointer, { once: true });
+    stack.addEventListener("click", event => {
+      if (suppressStackClick) {
+        suppressStackClick = false;
+        return;
+      }
+      const card = event.target.closest("[data-experience-card]");
+      const index = cards.indexOf(card);
+      if (index >= 0 && index !== activePositions.get(panel)) showCard(panel, index);
+    }, options);
 
     let lastHorizontalEvent = -Infinity;
     stack.addEventListener("wheel", event => {
       if (event.ctrlKey || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
       event.preventDefault();
       const now = performance.now();
-      if (now - lastHorizontalEvent > 180) step(Math.sign(event.deltaX));
+      if (!pointerStart && now - lastHorizontalEvent > 180) {
+        showCard(panel, activePositions.get(panel) + 1, { swipe: { x: -Math.sign(event.deltaX), y: 0 } });
+      }
       lastHorizontalEvent = now;
     }, { ...options, passive: false });
   });
@@ -441,5 +695,38 @@ export function mountExperienceDeck(root) {
   root.dataset.deckReady = "true";
   selector.hidden = false;
   controls.forEach(control => { control.hidden = false; });
-  return () => abort.abort();
+
+  panels.forEach(panel => {
+    const stack = panel.querySelector("[data-experience-stack]");
+    if (!reducedMotion.matches && (panel.inert || stack.getBoundingClientRect().top > innerHeight - 30)) {
+      stack.dataset.introPending = "true";
+    } else completeIntro(stack);
+  });
+
+  const introObserver = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        visibleStacks.add(entry.target);
+        enterStack(entry.target);
+      } else {
+        visibleStacks.delete(entry.target);
+        stopMotion(entry.target.closest("[data-experience-track]"));
+      }
+    });
+  }, { rootMargin: "135px 0px", threshold: 0 });
+  panels.forEach(panel => introObserver.observe(panel.querySelector("[data-experience-stack]")));
+  reducedMotion.addEventListener("change", () => {
+    if (reducedMotion.matches) {
+      panels.forEach(panel => {
+        stopMotion(panel);
+        delete panel.querySelector("[data-experience-stack]").dataset.introPending;
+      });
+    }
+    else visibleStacks.forEach(enterStack);
+  }, options);
+  return () => {
+    introObserver.disconnect();
+    panels.forEach(stopMotion);
+    abort.abort();
+  };
 }
