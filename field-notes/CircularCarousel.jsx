@@ -7,26 +7,24 @@ const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 function cardVisibility(distance, length) {
   const depth = Math.cos(distance * 2 * Math.PI / length);
   return {
-    wide: clamp((depth - .2) / .61, 0, 1),
+    // Fade out before the tangent passes the camera's horizon.
+    wide: clamp((depth - .28) / .53, 0, 1),
     compact: clamp((depth - .52) / .36, 0, 1),
-    layer: Math.round(depth * 100),
   };
 }
 
 function staticCardStyle(index, length) {
-  const { wide, compact, layer } = cardVisibility(index, length);
+  const { wide, compact } = cardVisibility(index, length);
   return {
     '--ring-angle': `${index * 360 / length}deg`,
     '--card-opacity': wide,
     '--compact-opacity': compact,
     '--ring-pointer': wide ? 'auto' : 'none',
     '--compact-pointer-events': compact ? 'auto' : 'none',
-    zIndex: layer,
   };
 }
 
 function mountRingMotion(view, initialPosition) {
-  const ring = view.querySelector('.field-notes-ring');
   const cards = [...view.querySelectorAll('.note-card')];
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const compact = window.matchMedia('(max-width: 600px)');
@@ -46,10 +44,7 @@ function mountRingMotion(view, initialPosition) {
 
   function paint(now) {
     const rotated = position !== previousPosition;
-    if (rotated) {
-      ring.style.transform = `translateZ(calc(-1 * var(--ring-radius))) rotateY(${(-position * step).toFixed(4)}deg)`;
-      previousPosition = position;
-    }
+    previousPosition = position;
     cards.forEach((card, index) => {
       const previous = printed[index];
       if (rotated) {
@@ -57,9 +52,11 @@ function mountRingMotion(view, initialPosition) {
         const look = cardVisibility(distance, cards.length);
         const alpha = (compact.matches ? look.compact : look.wide).toFixed(3);
         const hit = Number(alpha) > .1 && Math.abs(distance) < 2.6 ? 'auto' : 'none';
+        // Project each visible card in one transform. A separate rotating
+        // parent can flatten the children before rotating them on WebKit.
+        if (Number(alpha) > 0) card.style.setProperty('--ring-angle', `${(distance * step).toFixed(4)}deg`);
         if (alpha !== previous.alpha) card.style.opacity = previous.alpha = alpha;
         if (hit !== previous.hit) card.style.pointerEvents = previous.hit = hit;
-        if (look.layer !== previous.layer) card.style.zIndex = previous.layer = look.layer;
       }
       if (entrance) {
         const progress = clamp((now - entrance.start - entrance.delays[index]) / 900, 0, 1);
@@ -230,6 +227,9 @@ export default function CircularCarousel({ items }) {
   const ring = useRef(null);
   const total = items.length;
   const index = wrap(active, total);
+  // Each flat card sits on a side of a regular polygon. Its apothem is
+  // (card width + gap) / (2 * tan(pi / count)), including during rotation.
+  const radiusFactor = 1 / (2 * Math.tan(Math.PI / Math.max(3, total)));
 
   function step(amount) {
     selection.current += amount;
@@ -338,7 +338,8 @@ export default function CircularCarousel({ items }) {
   }
 
   return (
-    <div className="field-notes-carousel" role="group" aria-roledescription="carousel" aria-label="Field notes" onKeyDown={keyDown}>
+    <div className="field-notes-carousel" style={{ '--radius-factor': radiusFactor }}
+      role="group" aria-roledescription="carousel" aria-label="Field notes" onKeyDown={keyDown}>
       <div
         ref={stage}
         className="field-notes-carousel-stage"

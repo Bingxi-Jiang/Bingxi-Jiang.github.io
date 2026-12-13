@@ -8,7 +8,7 @@
     '.education-band-portrait', 'main figure', '[data-reveal-image]',
   ].join(', ');
   const cards = [
-    '#about .resume-panel > div', '.award-copy', '.education-band-facts > div',
+    '.story-section .resume-panel > div', '.award-copy', '.education-band-facts > div',
     '.notes-index-card', '.work-archive article',
   ].join(', ');
   const rows = '.experience-intro > a, .experience-deck-category-control, .experience-deck-controls, .field-notes-carousel-controls';
@@ -21,6 +21,15 @@
     'footer :is(h2, h3, p, a, small)',
   ].join(', ');
   let cleanup;
+
+  // On the homepage let the browser replace the fragment. The exported
+  // router can append a second hash to an existing section URL.
+  document.addEventListener('click', event => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    if (!event.target.closest?.('.site-nav-shell a[href="/#about"]') || !document.getElementById('about')) return;
+    event.preventDefault();
+    location.assign('#about');
+  }, true);
 
   function response(now, previousTime, duration) {
     const elapsed = Math.min(48, now - (previousTime ?? now - 16));

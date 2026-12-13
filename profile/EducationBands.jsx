@@ -3,7 +3,7 @@ import { ScrollReveal } from './MotionText';
 export default function EducationBands() {
   return (
     <section className="education-bands" id="education-and-perspective" aria-labelledby="education-title">
-      <div className="education-band-intro">
+      <div className="education-band-intro" id="about">
         <div className="section-frame education-band-frame">
           <p className="eyebrow">Education and perspective</p>
           <ScrollReveal as="h2" id="education-title">Open to internships and new graduate roles.</ScrollReveal>

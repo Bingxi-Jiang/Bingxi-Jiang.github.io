@@ -252,24 +252,24 @@
 }
 
 /* Keep the two resume cards compact alongside the profile introduction. */
-#about .resume-panel {
+#engineering-profile .resume-panel {
   align-self: center;
 }
 
-#about .resume-panel > div {
+#engineering-profile .resume-panel > div {
   row-gap: .45rem;
   padding-block: clamp(.95rem, 1.52vw, 1.8rem);
 }
 
-#about .resume-panel strong {
+#engineering-profile .resume-panel strong {
   line-height: 1.2;
 }
 
-#about .resume-panel p {
+#engineering-profile .resume-panel p {
   line-height: 1.5;
 }
 
-#about .resume-panel a {
+#engineering-profile .resume-panel a {
   min-height: 44px;
   margin-top: .15rem;
   padding-block: 0;
@@ -278,40 +278,40 @@
 @supports (grid-template-rows: subgrid) {
   @media (width > 980px) {
     /* The resume rules share the title's top and the introduction's bottom. */
-    #about .story-grid {
+    #engineering-profile .story-grid {
       grid-template-rows: [label] auto [headline] auto [summary] auto [profile-end];
       row-gap: 0;
     }
 
-    #about .story-intro {
+    #engineering-profile .story-intro {
       display: grid;
       grid-column: 1 / span 7;
       grid-row: label / profile-end;
       grid-template-rows: subgrid;
     }
 
-    #about .story-intro h2 {
+    #engineering-profile .story-intro h2 {
       align-self: start;
     }
 
-    #about .story-intro > p:last-child {
+    #engineering-profile .story-intro > p:last-child {
       align-self: end;
     }
 
-    #about .resume-panel {
+    #engineering-profile .resume-panel {
       grid-column: 8 / -1;
       grid-row: headline / profile-end;
       grid-template-rows: repeat(2, minmax(min-content, 1fr));
       align-self: stretch;
     }
 
-    #about .resume-panel > div {
+    #engineering-profile .resume-panel > div {
       align-content: center;
       row-gap: .25rem;
       padding-block: .4rem;
     }
 
-    #about .resume-panel a {
+    #engineering-profile .resume-panel a {
       margin-top: 0;
     }
   }
@@ -1338,7 +1338,8 @@
 
 .field-notes-carousel {
   --card-width: clamp(14rem, 24vw, 20rem);
-  --ring-radius: calc(var(--card-width) * 2.25);
+  --card-gap: clamp(.875rem, 7vw - 2.25rem, var(--card-width) * .2);
+  --ring-radius: calc((var(--card-width) + var(--card-gap)) * var(--radius-factor));
   --carousel-border: #bdb8ac;
 }
 
@@ -1351,9 +1352,15 @@
   height: calc((var(--card-width) - 1.5rem) * 4 / 3 + 10.25rem);
   overflow: clip;
   isolation: isolate;
-  perspective: 950px;
   touch-action: pan-y pinch-zoom;
   user-select: none;
+}
+
+.field-notes-ring {
+  position: absolute;
+  inset: 0;
+  perspective: calc(var(--ring-radius) * 3.2);
+  pointer-events: none;
 }
 
 #events-attended .field-notes-carousel-stage .note-card {
@@ -1361,6 +1368,7 @@
   inset-block: .25rem;
   left: calc((100% - var(--card-width)) / 2);
   width: var(--card-width);
+  box-sizing: border-box;
   min-width: 0;
   margin: 0;
   display: flex;
@@ -1370,9 +1378,10 @@
   background: var(--paper-bright);
   border: 1px solid var(--carousel-border);
   opacity: var(--card-opacity);
+  pointer-events: var(--ring-pointer);
   backface-visibility: hidden;
-  transform: translate3d(calc(var(--ring-radius) * var(--ring-x)), 0, calc(var(--ring-radius) * var(--ring-z))) rotateY(var(--ring-angle));
-  transition: transform .52s cubic-bezier(.2, .7, .25, 1), opacity .38s ease, border-color .2s ease;
+  transform: translateZ(calc(-1 * var(--ring-radius))) rotateY(var(--ring-angle)) translateZ(var(--ring-radius));
+  transition: border-color .24s var(--portfolio-ease);
 }
 
 #events-attended .field-notes-carousel-stage .note-card[data-current="true"] {
@@ -1485,21 +1494,13 @@
   text-underline-offset: .24em;
 }
 
-@media (max-width: 900px) {
-  .field-notes-carousel {
-    --ring-radius: calc(var(--card-width) * 1.85);
-  }
-}
-
 @media (max-width: 600px) {
   .field-notes-carousel {
     --card-width: min(62vw, 17rem);
-    --ring-radius: calc(var(--card-width) * 1.16);
   }
 
   .field-notes-carousel-stage {
     height: calc((var(--card-width) - 1.5rem) * 4 / 3 + 9.75rem);
-    perspective: 590px;
   }
 
   #events-attended .field-notes-carousel-stage .note-card {
@@ -1693,7 +1694,84 @@
 :root {
   --portfolio-ease: cubic-bezier(.2, .72, .28, 1);
   --reveal-duration: 1s;
-  --reveal-fade: opacity var(--reveal-duration) cubic-bezier(.19, .72, .28, 1);
+}
+
+/* The original education link and the About nav land below the same fixed header. */
+.education-band-intro {
+  scroll-margin-top: inherit;
+}
+
+/* A native deep link should land before hydration without animating past it. */
+html:has(#experience:not([data-deck-ready])) {
+  scroll-behavior: auto;
+}
+
+/* Reserve the stack and its controls while scripts load. The full list stays
+   readable when scripting is disabled. */
+@media (scripting: enabled) {
+  .experience-deck:not([data-deck-ready]) .experience-deck-panels {
+    display: grid;
+  }
+
+  .experience-deck:not([data-deck-ready]) :is(.experience-deck-panel, .experience-deck-card) {
+    grid-area: 1 / 1;
+    margin-top: 0;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .experience-deck:not([data-deck-ready]) .experience-deck-stack {
+    padding-block-start: var(--deck-spread);
+    padding-inline-end: var(--deck-spread);
+  }
+
+  .experience-deck:not([data-deck-ready]) .experience-deck-label {
+    display: none;
+  }
+
+  .experience-deck:not([data-deck-ready]) :is(.experience-deck-panel, .experience-deck-card):not(:first-of-type) {
+    visibility: hidden;
+  }
+
+  /* Match the reset layer's [hidden] rule without exposing inactive controls. */
+  @layer base {
+    .experience-deck:not([data-deck-ready]) .experience-deck-switch[hidden] {
+      display: grid !important;
+      visibility: hidden;
+      padding-inline: 3px;
+    }
+
+    .experience-deck:not([data-deck-ready]) .experience-deck-controls[hidden] {
+      display: flex !important;
+      visibility: hidden;
+    }
+  }
+}
+
+/* Expand the highlight without changing the grid tracks or text wrapping. */
+.notes-index-card {
+  position: relative;
+  isolation: isolate;
+  transition: none;
+}
+
+.notes-index-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 max(-1.2rem, -3vw);
+  z-index: -1;
+  background: #e9e5dc;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.notes-index-card:is(:hover, :focus-visible) {
+  padding-inline: 0;
+  background: transparent;
+}
+
+.notes-index-card:is(:hover, :focus-visible)::before {
+  opacity: 1;
 }
 
 .proximity-word {
@@ -1827,30 +1905,11 @@
   opacity: 0;
 }
 
-.field-notes-ring {
-  position: absolute;
-  inset: 0;
-  transform: translateZ(calc(-1 * var(--ring-radius)));
-  transform-style: preserve-3d;
-  pointer-events: none;
-}
-
-#events-attended .field-notes-carousel-stage .note-card {
-  --ring-opacity: var(--card-opacity);
-  transform: rotateY(var(--ring-angle)) translateZ(var(--ring-radius));
-  opacity: var(--ring-opacity);
-  pointer-events: var(--ring-pointer);
-  transition: border-color .24s var(--portfolio-ease);
-}
-
-@media (max-width: 600px) {
-  #events-attended .field-notes-carousel-stage .note-card {
-    --ring-opacity: var(--compact-opacity);
-    pointer-events: var(--compact-pointer-events);
-  }
-}
-
 @media (prefers-reduced-motion: no-preference) {
+  .notes-index-card::before {
+    transition: opacity .26s var(--portfolio-ease);
+  }
+
   .home-skills[data-marquee-offscreen] {
     animation-play-state: paused;
   }
@@ -1883,10 +1942,14 @@
   }
 
   [data-revealing]:not(:focus-within) {
+    --reveal-fade: opacity var(--reveal-duration) cubic-bezier(.19, .72, .28, 1);
     transition: var(--reveal-fade);
   }
 
-  .project-tile[data-revealing]:not(:focus-within) {
+  /* Selected Work cards reach full opacity halfway into the viewport. */
+  #selected-work .project-tile[data-revealing]:not(:focus-within) {
+    --reveal-duration: .5s;
+    opacity: min(1, 2 * var(--reveal-progress, 1));
     transition: var(--reveal-fade), border-color .18s ease;
   }
 
